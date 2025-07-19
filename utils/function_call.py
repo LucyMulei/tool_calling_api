@@ -27,11 +27,51 @@ import logging
 from logging.handlers import RotatingFileHandler
 from importlib.metadata import version
 import asyncio
-import africastalking
+import re
+import warnings
+from typing import Optional, Union
+
 import ollama
 import requests
-from autogen import ConversableAgent
+
+# Suppress Pydantic UserWarning from autogen
+warnings.filterwarnings(
+    "ignore",
+    category=UserWarning,
+    message=r".*Field.*in.*has conflict with protected namespace.*",
+)
+
+
+# Monkey-patch for pydantic issue with autogen
+# See: https://github.com/microsoft/autogen/issues/1996
+try:
+    from pydantic._internal import _typing_extra
+except ImportError:
+    pass  # not a pydantic v2.7.0+ installation, no issue
+else:
+    try:
+        # pydantic v2.7.0+
+        from pydantic._internal._typing_extra import try_eval_type
+    except ImportError:
+        # autogen is not yet compatible with pydantic v2.7.0+
+        # see: https://github.com/microsoft/autogen/issues/1996
+        # monkey-patch pydantic
+        from typing import Any, Dict, Type
+
+        def try_eval_type(t: Type[Any]) -> Type[Any]:
+            try:
+                return _typing_extra._eval_type(
+                    t, globalns=None, localns=None, type_aliases=None
+                )
+            except (NameError, TypeError):
+                return t
+
+        _typing_extra.try_eval_type = try_eval_type
+
+
+from autogen.agentchat.conversable_agent import ConversableAgent
 from pydantic import BaseModel, field_validator, ValidationError
+<<<<<<< HEAD
 from typing import Union
 from typing import Optional
 import re
@@ -48,6 +88,10 @@ def mask_phone_number(phone_number: str) -> str:
     """
     return "x" * (len(phone_number) - 4) + phone_number[-4:]
 
+=======
+
+from .communication_apis import send_mobile_data_wrapper
+>>>>>>> e817bea (Update function_call.py)
 
 # from codecarbon import EmissionsTracker  # Import the EmissionsTracker
 from duckduckgo_search import DDGS
@@ -674,7 +718,10 @@ def send_ussd(phone_number: str, code: str):
 
 
 def get_wallet_balance(**kwargs) -> str:
-    """Fetch the current wallet balance from Africa's Talking account using the documented API endpoint."""
+    """
+    Fetch the current wallet balance from Africa's Talking account using the
+    documented API endpoint.
+    """
     try:
         username = os.getenv("AT_USERNAME")
         api_key = os.getenv("AT_API_KEY")
@@ -1232,16 +1279,49 @@ def search_news(query: str, max_results: int = 5, **kwargs) -> str:
 
     Returns
     -------
-    str : The search results.
+    str : The search results, formatted for readability.
 
     Examples
     --------
     search_news("Python programming")
     """
+<<<<<<< HEAD
     start_time = time.time()
     try:
         logging.info("Searching for news based on the query: %s", query)
         ddgs = DDGS()
+=======
+    logging.info("Searching for news based on the query: %s", query)
+    ddgs = DDGS()
+    # Remove max_results from kwargs if present to avoid duplicate argument
+    kwargs.pop("max_results", None)
+    results = ddgs.news(
+        keywords=query,
+        region="wt-wt",
+        safesearch="off",
+        timelimit="d",
+        max_results=max_results,
+        **kwargs,
+    )
+    logger.debug("The raw search results are: %s", results)
+
+    if not results:
+        return "No news found for your query."
+
+    formatted_results = []
+    for article in results:
+        title = article.get("title", "No Title")
+        source = article.get("source", "No Source")
+        body = article.get("body", "No Summary")
+        url = article.get("url", "No URL")
+
+        formatted_article = (
+            f"Title: {title}\n" f"Source: {source}\n" f"Summary: {body}\n" f"URL: {url}"
+        )
+        formatted_results.append(formatted_article)
+
+    return "\n\n---\n\n".join(formatted_results)
+>>>>>>> e817bea (Update function_call.py)
 
         kwargs.pop("max_results", None)
 
@@ -1349,6 +1429,7 @@ def translate_text(text: str, target_language: str) -> str:
             }
         ]
 
+<<<<<<< HEAD
         zoe = ConversableAgent(
             "Zoe",
             system_message="""You are a translation expert.
@@ -1357,6 +1438,12 @@ def translate_text(text: str, target_language: str) -> str:
             llm_config={"config_list": config},
             human_input_mode="NEVER",
         )
+=======
+    message = f"Zoe, translate '{text}' to {normalized_language}"
+    result = joe.initiate_chat(zoe, message=message, max_turns=2)
+    # Extract the last message from the chat history, which is the translation
+    return result.summary
+>>>>>>> e817bea (Update function_call.py)
 
         joe = ConversableAgent(
             "joe",
@@ -1890,7 +1977,7 @@ if __name__ == "__main__":
         if not user_prompt:
             logger.info("No input provided. Exiting...")
             break
-        elif user_prompt.lower() == "exit":
+        if user_prompt.lower() == "exit":
             break
 
         # Run the asynchronous function with tracker
