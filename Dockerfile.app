@@ -17,13 +17,12 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     && python3 -m venv .venv \
     && . .venv/bin/activate \
     && pip --no-cache-dir install --upgrade pip \
-    && pip --no-cache-dir install -r requirements.txt 
+    && pip --no-cache-dir install --retries 10 --timeout 100 -r requirements.txt
 
-# Set the environment variables
-ENV OLLAMA_HOST=http://ollama:11434
 
 # Export the port
 EXPOSE 7860
 
 # command to run on container start
 CMD [".venv/bin/python", "app.py"]
+

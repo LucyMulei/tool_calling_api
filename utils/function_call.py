@@ -36,6 +36,18 @@ from typing import Union
 from typing import Optional
 import re
 from .communication_apis import send_mobile_data_wrapper, send_mobile_data_original
+def write_jsonl_log(file_path: str, data: dict):
+    os.makedirs(os.path.dirname(file_path), exist_ok=True)
+    with open(file_path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(data, ensure_ascii=False) + "\n")
+
+def mask_phone_number(phone_number: str) -> str:
+    """
+    Masks a phone number by replacing all but the last 4 digits with 'x'.
+    E.g. +254712345678 → xxxxxxxxx5678
+    """
+    return "x" * (len(phone_number) - 4) + phone_number[-4:]
+
 
 # from codecarbon import EmissionsTracker  # Import the EmissionsTracker
 from duckduckgo_search import DDGS
@@ -365,58 +377,133 @@ def mask_api_key(api_key):
     return "x" * (len(api_key) - 4) + api_key[-4:]
 
 
-# Function to send airtime using Africa's Talking API
-def send_airtime(phone_number: str, currency_code: str, amount: str, **kwargs) -> str:
-    """Allows you to send airtime to a phone number.
+import time
+import json
+import logging
+from utils.logger import log_api_call  # log_api_call must exist here
 
-    Parameters
-    ----------
-    phone_number: str : The phone number to send airtime to.
-    It should be in the international format.
-    eg. +254712345678 (Kenya) -
-    +254 is the country code. 712345678 is the phone number.
+logger = logging.getLogger(__name__)
 
-    currency_code: str :
-    The 3-letter ISO currency code. eg. KES for Kenya Shillings.
+# def send_airtime(phone_number: str, currency_code: str, amount: str, **kwargs) -> str:
+#     """
+#     Allows you to send airtime to a phone number.
+#     """
 
-    amount: str :
-    The amount of airtime to send. It should be a string. eg. "10"
-    That means you'll send airtime worth 10 currency units.
+#     try:
+#         validated = SendAirtimeRequest(
+#             phone_number=phone_number,
+#             currency_code=currency_code,
+#             amount=amount
+#         )
+#     except ValidationError as ve:
+#         error_msg = f"Airtime parameter validation failed: {ve}"
+#         logger.error(error_msg)
 
-    Returns
-    -------
-    str
-        JSON response from the API
+#         print("Logging airtime success...")
+#         logger.info(f"Sending request to URL: {url}")
+#         log_api_call(False, {
+#             "function": "send_airtime",
+#             "phone_number": phone_number,
+#             "currency_code": currency_code,
+#             "amount": amount,
+#             "error": error_msg
+#         }, filename="api_error_log.jsonl")
 
-    Examples
-    --------
-    send_airtime("+254712345678", "KES", "10")
+#         return str(ve)
 
-    """
+#     try:
+#         from utils.communication_apis import send_airtime as comm_send_airtime
+#         # from utils.masking import mask_phone_number
+
+#         masked_number = phone_number[:-4].rjust(len(phone_number), "x")
+        
+#         logger.info("Delegating airtime sending to %s", masked_number)
+#         logger.info("Amount: %s %s", amount, currency_code)
+
+#         start_time = time.time()
+#         response = comm_send_airtime(phone_number, currency_code, amount)
+#         latency = round(time.time() - start_time, 3)
+
+#         logger.debug("Airtime delegation response: %s", response)
+
+#         log_api_call(True, {
+#             "function": "send_airtime",
+#             "phone_number": phone_number,
+#             "currency_code": currency_code,
+#             "amount": amount,
+#             "latency": latency,
+#             "response": response
+#         }, filename="api_success_log.jsonl")
+
+#         print("Logging airtime success...")
+
+#         log_api_call(True, {
+#             "function": "send_airtime",
+#             "raw_response": response
+#         }, filename="raw_responses.jsonl")
+
+#         return response
+
+#     except Exception as e:
+#         error_msg = f"Encountered an error while sending airtime: {str(e)}"
+#         logger.error(error_msg)
+
+#         print("Logging airtime success...")
+
+#         log_api_call(False, {
+#             "function": "send_airtime",
+#             "phone_number": phone_number,
+#             "currency_code": currency_code,
+#             "amount": amount,
+#             "error": error_msg
+#         }, filename="api_error_log.jsonl")
+
+#         return json.dumps({"error": error_msg})
+
+
+def send_airtime(phone_number: str, amount: str, username: str):
     try:
-        validated = SendAirtimeRequest(
-            phone_number=phone_number, currency_code=currency_code, amount=amount
-        )
-    except ValidationError as ve:
-        logger.error(f"Airtime parameter validation failed: {ve}")
-        return str(ve)
-
-    try:
-        # Delegate to the standardized implementation in communication_apis
-        from .communication_apis import send_airtime as comm_send_airtime
-
+        from utils.communication_apis import send_airtime as comm_send_airtime
+        print("send_airtime() was triggered!")
         masked_number = mask_phone_number(phone_number)
         logger.info("Delegating airtime sending to %s", masked_number)
-        logger.info("Amount: %s %s", amount, currency_code)
+        logger.info("Amount: %s", amount)
 
-        response = comm_send_airtime(phone_number, currency_code, amount)
-        logger.debug("Airtime delegation response: %s", response)
+        start = time.time()
+        response = comm_send_airtime(phone_number, amount, username)
+        latency = round(time.time() - start, 3)
+
+        print("log_api_call is being triggered")
+
+        log_api_call(True, {
+            "function": "send_airtime",
+            "phone_number": phone_number,
+            "amount": amount,
+            "username": username,
+            "latency": latency,
+            "response": response
+        }, filename="api_success_log.jsonl")
+
+        log_api_call(True, {
+            "function": "send_airtime",
+            "raw_response": response
+        }, filename="raw_responses.jsonl")
+
         return response
 
     except Exception as e:
-        logger.error("Encountered an error while sending airtime: %s", str(e))
-        return json.dumps({"error": str(e)})
+        error_msg = str(e)
+        logger.error("Encountered an error while sending airtime: %s", error_msg)
 
+        log_api_call(False, {
+            "function": "send_airtime",
+            "phone_number": phone_number,
+            "amount": amount,
+            "username": username,
+            "error": error_msg
+        }, filename="api_error_log.jsonl")
+
+        return json.dumps({"error": error_msg})
 
 def send_message(phone_number: str, message: str, username: str, **kwargs) -> str:
     """Allows you to send a message to a phone number.
@@ -451,21 +538,50 @@ def send_message(phone_number: str, message: str, username: str, **kwargs) -> st
     except ValidationError as ve:
         logger.error(f"SMS parameter validation failed: {ve}")
         return str(ve)
+    
+
+    from utils.logger import log_api_call
 
     try:
-        # Use absolute import for communication_apis to avoid relative import errors
-        from communication_apis import send_message as comm_send_message
 
-        masked_number = mask_phone_number(phone_number)
+        from utils.communication_apis import send_message as comm_send_message
+
+        masked_number = phone_number[:-4].rjust(len(phone_number), "x")
         logger.info("Delegating message sending to %s", masked_number)
         logger.info("Message: %s", message)
+        start = time.time()
         response = comm_send_message(phone_number, message, username)
-        logger.debug("Message delegation response: %s", response)
-        return response
-    except Exception as e:
-        logger.error("Encountered an error while sending message: %s", str(e))
-        return json.dumps({"error": str(e)})
+        duration = round(time.time() - start, 3)
 
+        log_api_call(True, {
+            "function": "send_message",
+            "phone_number": phone_number,
+            "message": message,
+            "username": username,
+            "response": response,
+            "latency": duration
+        }, filename="api_success_log.jsonl")
+
+        log_api_call(True, {
+            "function": "send_message",
+            "raw_response": response
+        }, filename="raw_responses.jsonl")
+
+        return response
+
+    except Exception as e:
+        error_msg = str(e)
+        logger.error("Encountered an error while sending message: %s", error_msg)
+
+        log_api_call(False, {
+            "function": "send_message",
+            "phone_number": phone_number,
+            "message": message,
+            "username": username,
+            "error": error_msg
+        }, filename="api_error_log.jsonl")
+
+        return json.dumps({"error": error_msg})
 
 def send_ussd(phone_number: str, code: str, **kwargs) -> str:
     """Send a USSD code to a phone number.
@@ -486,29 +602,75 @@ def send_ussd(phone_number: str, code: str, **kwargs) -> str:
     --------
     send_ussd("+254712345678", "*123#")
     """
+import time
+import json
+import logging
+from utils.logger import log_api_call  # Make sure you have this utility
+
+logger = logging.getLogger(__name__)
+
+def send_ussd(phone_number: str, code: str):
     logger.info("send_ussd received: phone_number=%r, code=%r", phone_number, code)
+
     if not phone_number or not code:
-        error_msg = (
-            f"Missing required arguments: phone_number={phone_number}, code={code}"
-        )
+        error_msg = f"Missing required arguments: phone_number={phone_number}, code={code}"
         logger.error(error_msg)
+
+        log_api_call(False, {
+            "function": "send_ussd",
+            "phone_number": phone_number,
+            "code": code,
+            "error": error_msg
+        }, filename="api_error_log.jsonl")
+
+        log_api_call(False, {
+            "function": "send_ussd",
+            "raw_response": json.dumps({"error": error_msg})
+        }, filename="raw_responses.jsonl")
+
         return json.dumps({"error": error_msg})
 
     try:
-        # Delegate to the standardized implementation in communication_apis
-        from .communication_apis import send_ussd as comm_send_ussd
+        from utils.communication_apis import send_ussd as comm_send_ussd
+        # from utils.masking import mask_phone_number  # Optional if you use masking
 
-        masked_number = mask_phone_number(phone_number)
+        masked_number = phone_number[:-4].rjust(len(phone_number), "x")
         logger.info("Delegating USSD sending to %s", masked_number)
 
+        start_time = time.time()
         response = comm_send_ussd(phone_number, code)
+        latency = round(time.time() - start_time, 3)
+
         logger.debug("USSD delegation response: %s", response)
+
+        log_api_call(True, {
+            "function": "send_ussd",
+            "phone_number": phone_number,
+            "code": code,
+            "latency": latency,
+            "response": response
+        }, filename="api_success_log.jsonl")
+
+        log_api_call(True, {
+            "function": "send_ussd",
+            "raw_response": response
+        }, filename="raw_responses.jsonl")
+
         return response
 
     except Exception as e:
         error_msg = f"Encountered an error while sending USSD: {str(e)}"
         logger.error(error_msg)
+
+        log_api_call(False, {
+            "function": "send_ussd",
+            "phone_number": phone_number,
+            "code": code,
+            "error": error_msg
+        }, filename="api_error_log.jsonl")
+
         return json.dumps({"error": error_msg})
+
 
 
 def get_wallet_balance(**kwargs) -> str:
@@ -517,106 +679,163 @@ def get_wallet_balance(**kwargs) -> str:
         username = os.getenv("AT_USERNAME")
         api_key = os.getenv("AT_API_KEY")
         logger.info("Loaded the credentials: %s %s", username, mask_api_key(api_key))
+
+        try:
+            masked_key = mask_api_key(api_key)
+        except Exception:
+            masked_key = "[masked]"
+
+        logger.info("Loaded the credentials: %s %s", username, masked_key)
+
         url = f"https://bundles.africastalking.com/query/wallet/balance?username={username}"
         headers = {
             "Accept": "application/json",
             "Content-Type": "application/json",
             "apiKey": api_key,
         }
+
         logger.info("Fetching wallet balance from documented endpoint")
         resp = requests.get(url, headers=headers, timeout=10)
         resp.raise_for_status()
         data = resp.json()
-        logger.info("Wallet balance response: %s", data)
-        return json.dumps(data)
-    except Exception as e:
-        logger.error("Encountered an error while fetching wallet balance: %s", str(e))
-        return json.dumps({"error": str(e)})
 
+        logger.info("Wallet balance response: %s", data)
+
+        log_api_call(True, {
+            "function": "get_wallet_balance",
+            "username": username,
+            "latency": None,  # Optional
+            "response": data
+        }, filename="api_success_log.jsonl")
+
+        log_api_call(True, {
+            "function": "get_wallet_balance",
+            "raw_response": json.dumps(data)
+        }, filename="raw_responses.jsonl")
+
+        return json.dumps(data)
+
+    except Exception as e:
+        error_msg = str(e)
+        logger.error("Encountered an error while fetching wallet balance: %s", error_msg)
+
+        log_api_call(False, {
+            "function": "get_wallet_balance",
+            "error": error_msg
+        }, filename="api_error_log.jsonl")
+
+    try:
+        log_api_call(False, {
+            "function": "get_wallet_balance",
+            "raw_response": json.dumps({"error": error_msg})
+        }, filename="raw_responses.jsonl")
+
+    except Exception as log_fail:
+            print("Logging to raw_responses.jsonl failed:", log_fail)
+
+
+    return json.dumps({"error": error_msg})
 
 def make_voice_call(from_number: str, to_number: str, **kwargs) -> str:
-    """Initiate a voice call between two numbers.
-
-    Parameters
-    ----------
-    from_number : str
-        The caller ID for the voice call.
-    to_number : str
-        The recipient of the call.
-
-    Returns
-    -------
-    str
-        JSON response from the API.
-
-    Examples
-    --------
-    make_voice_call("+254700000001", "+254712345678")
-    """
-    logger.info(
-        "make_voice_call received: from_number=%r, to_number=%r", from_number, to_number
-    )
-    # Defensive check for argument validity
-    if not from_number or not to_number or not to_number.startswith("+"):
-        logger.error(
-            "Invalid phone numbers: from_number=%r, to_number=%r",
-            from_number,
-            to_number,
-        )
-        return json.dumps(
-            {
-                "error": f"Invalid phone numbers: from_number={from_number}, to_number={to_number}"
-            }
-        )
     try:
-        # Delegate to the standardized implementation in communication_apis
+        logger.info(
+            "make_voice_call received: from_number=%r, to_number=%r", from_number, to_number
+        )
+
+        if not from_number or not to_number or not to_number.startswith("+"):
+            error_msg = f"Invalid phone numbers: from_number={from_number}, to_number={to_number}"
+            logger.error(error_msg)
+
+            log_api_call(False, {
+                "function": "make_voice_call",
+                "from_number": from_number,
+                "to_number": to_number,
+                "error": error_msg
+            }, filename="api_error_log.jsonl")
+
+            log_api_call(False, {
+                "function": "make_voice_call",
+                "raw_response": json.dumps({"error": error_msg})
+            }, filename="raw_responses.jsonl")
+
+            return json.dumps({"error": error_msg})
+
+        
         from .communication_apis import make_voice_call as comm_make_voice_call
 
         masked_to_number = mask_phone_number(to_number)
         masked_from_number = mask_phone_number(from_number)
-        logger.info(
-            "Delegating voice call to %s from %s", masked_to_number, masked_from_number
-        )
+        logger.info("Delegating voice call to %s from %s", masked_to_number, masked_from_number)
 
+        start = time.time()
         response = comm_make_voice_call(from_number, to_number)
-        logger.debug("Voice call delegation response: %s", response)
+        latency = round(time.time() - start, 3)
+
+        logger.debug("Voice call response: %s", response)
+
+        log_api_call(True, {
+                "function": "make_voice_call",
+                "from_number": from_number,
+                "to_number": to_number,
+                "response": response
+            }, filename="api_success_log.jsonl")
+
+        log_api_call(True, {
+                    "function": "make_voice_call",
+                    "raw_response": response
+                }, filename="raw_responses.jsonl")
+
         return response
 
     except Exception as e:
-        logger.error("Encountered an error while making voice call: %s", str(e))
-        return json.dumps({"error": str(e)})
+            error_msg = str(e)
+            logger.error("Encountered an error while making voice call: %s", error_msg)
 
+            log_api_call(False, {
+                "function": "make_voice_call",
+                "from_number": from_number,
+                "to_number": to_number,
+                "error": error_msg
+            }, filename="api_error_log.jsonl")
+
+            log_api_call(True, {
+                "function": "make_voice_call",
+                "raw_response": response
+            }, filename="raw_responses.jsonl")
+
+
+            return json.dumps({"error": error_msg})
+        
 
 def make_voice_call_with_text(
     from_number: str, to_number: str, message: str, voice_type: str = "woman", **kwargs
 ) -> str:
-    """Make a voice call and say a message using text-to-speech.
+    logger.info(
+        "make_voice_call_with_text received: from_number=%r, to_number=%r, voice_type=%r",
+        from_number, to_number, voice_type
+    )
 
-    This function initiates a voice call and uses Africa's Talking text-to-speech
-    engine to read the provided message to the recipient.
+    if not from_number or not to_number or not message or not to_number.startswith("+"):
+        error_msg = f"Invalid inputs: from_number={from_number}, to_number={to_number}, message={message}"
+        logger.error(error_msg)
 
-    Parameters
-    ----------
-    from_number : str
-        The caller ID for the voice call (must start with +)
-    to_number : str
-        The recipient phone number (must start with +)
-    message : str
-        The text message to be spoken during the call
-    voice_type : str, optional
-        The voice type to use ("man" or "woman"), defaults to "woman"
+        log_api_call(False, {
+            "function": "make_voice_call_with_text",
+            "from_number": from_number,
+            "to_number": to_number,
+            "message": message,
+            "voice_type": voice_type,
+            "error": error_msg
+        }, filename="api_error_log.jsonl")
 
-    Returns
-    ------
-    str
-        JSON response from the API containing call details
+        log_api_call(False, {
+            "function": "make_voice_call_with_text",
+            "raw_response": json.dumps({"error": error_msg})
+        }, filename="raw_responses.jsonl")
 
-    Examples
-    --------
-    make_voice_call_with_text("+254700000001", "+254712345678", "Hello, this is a test message", "woman")
-    """
+        return json.dumps({"error": error_msg})
+
     try:
-        # Validate inputs
         request = MakeVoiceCallWithTextRequest(
             from_number=from_number,
             to_number=to_number,
@@ -635,24 +854,61 @@ def make_voice_call_with_text(
             masked_to_number,
             masked_from_number,
         )
-        logger.info(
-            "Message: %s", message[:50] + "..." if len(message) > 50 else message
-        )
+        logger.info("Message: %s", message[:50] + "..." if len(message) > 50 else message)
 
-        # Call the communication_apis function
         response = comm_make_voice_call_with_text(
             from_number, to_number, message, voice_type
         )
 
         logger.debug("Voice call with text response: %s", response)
+
+        log_api_call(True, {
+            "function": "make_voice_call_with_text",
+            "from_number": from_number,
+            "to_number": to_number,
+            "message": message,
+            "voice_type": voice_type,
+            "response": response
+        }, filename="api_success_log.jsonl")
+
+
+        log_api_call(True, {
+            "function": "make_voice_call_with_text",
+            "raw_response": response
+        }, filename="raw_responses.jsonl")
+
+
         return response
 
     except Exception as e:
-        logger.error(
-            "Encountered an error while making voice call with text: %s", str(e)
-        )
-        return json.dumps({"error": str(e)})
+        error_msg = str(e)
+        logger.error("Encountered an error while making voice call with text: %s", error_msg)
 
+        log_api_call(False, {
+            "function": "make_voice_call_with_text",
+            "from_number": from_number,
+            "to_number": to_number,
+            "message": message,
+            "voice_type": voice_type,
+            "error": error_msg
+        }, filename="api_error_log.jsonl")
+
+        log_api_call(False, {
+            "function": "make_voice_call_with_text",
+            "raw_response": json.dumps({"error": error_msg})
+        }, filename="raw_responses.jsonl")
+
+        return json.dumps({"error": error_msg})
+
+
+import time
+import json
+from utils.logging_utils import (
+    logger,
+    mask_phone_number,
+    write_jsonl_log,
+)
+from models.voice_models import MakeVoiceCallAndPlayAudioRequest
 
 def make_voice_call_and_play_audio(
     from_number: str, to_number: str, audio_url: str, **kwargs
@@ -683,10 +939,14 @@ def make_voice_call_and_play_audio(
     --------
     make_voice_call_and_play_audio("+254700000001", "+254712345678", "https://example.com/audio.mp3")
     """
+    start_time = time.time()
+
     try:
         # Validate inputs using pydantic
         request = MakeVoiceCallAndPlayAudioRequest(
-            from_number=from_number, to_number=to_number, audio_url=audio_url
+            from_number=from_number, 
+            to_number=to_number, 
+            audio_url=audio_url
         )
 
         from .communication_apis import (
@@ -707,14 +967,57 @@ def make_voice_call_and_play_audio(
             from_number, to_number, audio_url
         )
         logger.debug("Voice call (for play audio) response: %s", response)
+
+        latency = round((time.time() - start_time) * 1000, 2)
+
+        write_jsonl_log("logs/raw_responses.jsonl", {
+            "endpoint": "make_voice_call_and_play_audio",
+            "timestamp": time.time(),
+            "latency": latency,
+            "status": "success",
+            "raw_response": response,
+        })
+
+        write_jsonl_log("logs/api_success_log.jsonl", {
+            "endpoint": "make_voice_call_and_play_audio",
+            "latency": latency,
+            "response_summary": response,
+        })
+
         return response
+    
 
     except Exception as e:
+        error_msg = str(e)
+        latency = round((time.time() - start_time) * 1000, 2)
         logger.error(
             "Encountered an error while making voice call to play audio: %s", str(e)
         )
+
+        write_jsonl_log("logs/raw_responses.jsonl", {
+            "endpoint": "make_voice_call_and_play_audio",
+            "timestamp": time.time(),
+            "latency": latency,
+            "status": "error",
+            "error": error_msg
+        })
+
+        write_jsonl_log("logs/api_error_log.jsonl", {
+            "endpoint": "make_voice_call_and_play_audio",
+            "latency": latency,
+            "error": error_msg,
+        })
         return json.dumps({"error": str(e)})
 
+import os
+import time
+import json
+import requests
+from utils.logging_utils import (
+    logger,
+    mask_api_key,
+    write_jsonl_log,
+)
 
 def get_application_balance(sandbox: bool = False, **kwargs) -> str:
     """Fetch the general application balance from Africa's Talking using the Application Data endpoint."""
@@ -736,15 +1039,63 @@ def get_application_balance(sandbox: bool = False, **kwargs) -> str:
         )
         resp = requests.get(url, headers=headers, timeout=10)
         resp.raise_for_status()
+        start_time = time.time()
+        latency = time.time() - start_time
+
         data = resp.json()
         logger.info("Application balance response: %s", data)
+
+        write_jsonl_log("logs/raw_responses.jsonl", {
+            "endpoint": "get_application_balance",
+            "timestamp": time.time(),
+            "latency": latency,
+            "status": "success",
+            "raw_response": data,
+        })
+
+        write_jsonl_log("logs/api_success_log.jsonl", {
+            "endpoint": "get_application_balance",
+            "latency": latency,
+            "response_summary": data.get("UserData", {})
+        })
+
         return json.dumps(data)
+    
     except Exception as e:
+
+        latency = time.time() - start_time
+        error_msg = str(e)
+
         logger.error(
-            "Encountered an error while fetching application balance: %s", str(e)
+            "Encountered an error while fetching application balance: %s",error_msg
         )
+
+        write_jsonl_log("logs/raw_responses.jsonl", {
+            "endpoint": "get_application_balance",
+            "timestamp": time.time(),
+            "latency": latency,
+            "status": "error",
+            "error": error_msg
+        })
+
+        write_jsonl_log("logs/api_error_log.jsonl", {
+            "endpoint": "get_application_balance",
+            "latency": latency,
+            "error": error_msg
+        })
+
         return json.dumps({"error": str(e)})
 
+
+import time
+import json
+import os
+from utils.logging_utils import (
+    logger,
+    mask_phone_number,
+    write_jsonl_log,
+)
+from models.messaging_models import SendWhatsAppMessageRequest
 
 def send_whatsapp_message(
     wa_number: str,
@@ -785,6 +1136,8 @@ def send_whatsapp_message(
     send_whatsapp_message("+254799999999", "+254700000000", message="Hello!")
     send_whatsapp_message("+254799999999", "+254700000000", media_type="Image", url="https://example.com/image.jpg", caption="Check this out!")
     """
+    start_time = time.time()
+
     try:
         from .communication_apis import send_whatsapp_message as send_whatsapp
 
@@ -803,9 +1156,10 @@ def send_whatsapp_message(
         api_key = os.getenv("AT_API_KEY")
 
         if not username or not api_key:
-            logger.error("AT_USERNAME or AT_API_KEY missing")
-            return '{"error": "Authentication credentials missing"}'
-
+            error_msg = "AT_USERNAME or AT_API_KEY missing"
+            logger.error(error_msg)
+            return json.dumps({"error": error_msg})
+        
         logger.info(
             "Sending WhatsApp message from %s to %s",
             mask_phone_number(request.wa_number),
@@ -824,13 +1178,49 @@ def send_whatsapp_message(
             sandbox=request.sandbox,
         )
 
+        latency = time.time() - start_time
+
+        write_jsonl_log("logs/raw_responses.jsonl", {
+            "endpoint": "send_whatsapp_message",
+            "timestamp": time.time(),
+            "latency": latency,
+            "status": "success",
+            "raw_response": result,
+        })
+
+        write_jsonl_log("logs/api_success_log.jsonl", {
+            "endpoint": "send_whatsapp_message",
+            "latency": latency,
+            "to": phone_number,
+            "media_type": media_type,
+            "message_preview": message[:50] if message else None,
+        })
+
+
         logger.info("WhatsApp message sent successfully")
         return result
 
     except Exception as e:
+        latency = time.time() - start_time
         logger.error("Error sending WhatsApp message: %s", str(e))
-        return json.dumps({"error": str(e)})
 
+        write_jsonl_log("logs/raw_responses.jsonl", {
+            "endpoint": "send_whatsapp_message",
+            "timestamp": time.time(),
+            "latency": latency,
+            "status": "error",
+            "error": error_msg
+        })
+
+        write_jsonl_log("logs/api_error_log.jsonl", {
+            "endpoint": "send_whatsapp_message",
+            "latency": latency,
+            "to": phone_number,
+            "media_type": media_type,
+            "error": error_msg
+        })
+
+        return json.dumps({"error": error_msg})
 
 def search_news(query: str, max_results: int = 5, **kwargs) -> str:
     """Search for news using DuckDuckGo search engine based on the query provided.
@@ -848,22 +1238,65 @@ def search_news(query: str, max_results: int = 5, **kwargs) -> str:
     --------
     search_news("Python programming")
     """
-    logging.info("Searching for news based on the query: %s", query)
-    ddgs = DDGS()
-    # Remove max_results from kwargs if present to avoid duplicate argument
-    kwargs.pop("max_results", None)
-    results = ddgs.news(
-        keywords=query,
-        region="wt-wt",
-        safesearch="off",
-        timelimit="d",
-        max_results=max_results,
-        **kwargs,
-    )
-    logger.debug("The search results are: %s", results)
-    return json.dumps(results)
+    start_time = time.time()
+    try:
+        logging.info("Searching for news based on the query: %s", query)
+        ddgs = DDGS()
 
+        kwargs.pop("max_results", None)
 
+        results = ddgs.news(
+            keywords=query,
+            region="wt-wt",
+            safesearch="off",
+            timelimit="d",
+            max_results=max_results,
+            **kwargs,
+        )
+
+        latency = round((time.time() - start_time) * 1000, 2)
+        logger.debug("The search results are: %s", results)
+
+        write_jsonl_log("logs/raw_responses.jsonl", {
+            "endpoint": "search_news",
+            "timestamp": time.time(),
+            "latency": latency,
+            "status": "success",
+            "query": query,
+            "raw_response": results
+        })
+
+        write_jsonl_log("logs/api_success_log.jsonl", {
+            "endpoint": "search_news",
+            "latency": latency,
+            "query": query,
+            "result_count": len(results)
+        })
+
+        return json.dumps(results)
+
+    except Exception as e:
+        latency = round((time.time() - start_time) * 1000, 2)
+        error_msg = str(e)
+        logger.error("Failed to search news: %s", error_msg)
+
+        write_jsonl_log("logs/raw_responses.jsonl", {
+            "endpoint": "search_news",
+            "timestamp": time.time(),
+            "latency": latency,
+            "status": "error",
+            "query": query,
+            "error": error_msg
+        })
+
+        write_jsonl_log("logs/api_error_log.jsonl", {
+            "endpoint": "search_news",
+            "latency": latency,
+            "query": query,
+            "error": error_msg
+        })
+
+        return json.dumps({"error": error_msg})
 def translate_text(text: str, target_language: str) -> str:
     """Translate text to a specified language using Ollama & Autogen.
 
@@ -892,54 +1325,85 @@ def translate_text(text: str, target_language: str) -> str:
     'Bonjour, comment ça va?'
 
     """
-    language_map = {
-        "french": "French",
-        "fr": "French",
-        "arabic": "Arabic",
-        "ar": "Arabic",
-        "portuguese": "Portuguese",
-        "pt": "Portuguese",
-    }
-    normalized_language = language_map.get(target_language.lower())
-
-    if not normalized_language:
-        raise ValueError("Target language must be French, Arabic, or Portuguese.")
-
-    config = [
-        {
-            "base_url": "http://localhost:11434/v1",
-            "model": "qwen3:0.6b",
-            "api_key": "ollama",
-            "api_type": "ollama",
-            "temperature": 0.5,
+    try:
+        language_map = {
+            "french": "French",
+            "fr": "French",
+            "arabic": "Arabic",
+            "ar": "Arabic",
+            "portuguese": "Portuguese",
+            "pt": "Portuguese",
         }
-    ]
+        normalized_language = language_map.get(target_language.lower())
 
-    zoe = ConversableAgent(
-        "Zoe",
-        system_message="""You are a translation expert.
-Translate English text to the specified language with high accuracy.
-Provide only the translation without explanations.""",
-        llm_config={"config_list": config},
-        human_input_mode="NEVER",
-    )
+        if not normalized_language:
+            raise ValueError("Target language must be French, Arabic, or Portuguese.")
 
-    joe = ConversableAgent(
-        "joe",
-        system_message="""You are a bilingual translation validator.
-Review translations for:
-1. Accuracy of meaning
-2. Grammar correctness
-3. Natural expression
-Provide a confidence score (0-100%) and brief feedback.""",
-        llm_config={"config_list": config},
-        human_input_mode="NEVER",
-    )
+        config = [
+            {
+                "base_url": "http://localhost:11434/v1",
+                "model": "qwen3:0.6b",
+                "api_key": "ollama",
+                "api_type": "ollama",
+                "temperature": 0.5,
+            }
+        ]
 
-    message = f"Zoe, translate '{text}' to {normalized_language}"
-    result = joe.initiate_chat(zoe, message=message, max_turns=2)
-    return result
+        zoe = ConversableAgent(
+            "Zoe",
+            system_message="""You are a translation expert.
+    Translate English text to the specified language with high accuracy.
+    Provide only the translation without explanations.""",
+            llm_config={"config_list": config},
+            human_input_mode="NEVER",
+        )
 
+        joe = ConversableAgent(
+            "joe",
+            system_message="""You are a bilingual translation validator.
+    Review translations for:
+    1. Accuracy of meaning
+    2. Grammar correctness
+    3. Natural expression
+    Provide a confidence score (0-100%) and brief feedback.""",
+            llm_config={"config_list": config},
+            human_input_mode="NEVER",
+        )
+
+        message = f"Zoe, translate '{text}' to {normalized_language}"
+        result = joe.initiate_chat(zoe, message=message, max_turns=2)
+
+        log_api_call(True, {
+            "function": "translate_text",
+            "input_text": text,
+            "target_language": target_language,
+            "response": str(result)
+        }, filename="api_success_log.jsonl")
+
+        log_api_call(True, {
+            "function": "translate_text",
+            "raw_response": str(result)
+        }, filename="raw_responses.jsonl")
+
+        return result
+
+    except Exception as e:
+        error_msg = str(e)
+        logger.error("Failed to translate text: %s", error_msg)
+
+        log_api_call(False, {
+            "function": "translate_text",
+            "input_text": text,
+            "target_language": target_language,
+            "error": error_msg
+        }, filename="api_error_log.jsonl")
+
+        log_api_call(False, {
+            "function": "translate_text",
+            "raw_response": json.dumps({"error": error_msg})
+        }, filename="raw_responses.jsonl")
+
+        return json.dumps({"error": error_msg})
 
 # Asynchronous function to handle the conversation with the model
 async def run(model: str, user_input: str):

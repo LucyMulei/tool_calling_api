@@ -281,7 +281,7 @@ def send_airtime(phone_number: str, currency_code: str, amount: str) -> str:
     # Get the airtime service
     airtime = africastalking.Airtime
 
-    masked_number = mask_phone_number(phone_number)
+    masked_number = phone_number[:-4].rjust(len(phone_number), "x")
     logger.info("Sending airtime to %s", masked_number)
     logger.info("Amount: %s %s", amount, currency_code)
 
@@ -340,7 +340,7 @@ def send_message(phone_number: str, message: str, username: str) -> str:
     SMS = africastalking.SMS
 
     # Mask the phone number and log the message
-    masked_number = mask_phone_number(phone_number)
+    masked_number = phone_number[:-4].rjust(len(phone_number), "x")
     logger.info("Sending message to %s", masked_number)
     logger.info("Message: %s", message)
 
@@ -408,7 +408,7 @@ def send_ussd(phone_number: str, code: str) -> str:
             }
         )
 
-    masked_number = mask_phone_number(phone_number)
+    masked_number = phone_number[:-4].rjust(len(phone_number), "x")
     logger.info("Attempting to send USSD %s to %s", code, masked_number)
     logger.warning(
         "USSD typically handles incoming interactive sessions. "
@@ -689,7 +689,7 @@ def send_mobile_data_original(
         "Content-Type": "application/json",
     }
 
-    masked_number = mask_phone_number(phone_number)
+    masked_number = phone_number[:-4].rjust(len(phone_number), "x")
     logger.info(
         f"Sending {quantity}{unit} data to {masked_number} (validity: {validity})"
     )

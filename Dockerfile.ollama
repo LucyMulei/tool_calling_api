@@ -3,7 +3,7 @@
 # credit: DevFest Pwani 2024 in Kenya. Presentation Inference Your LLMs on the fly: Serverless Cloud Run with GPU Acceleration
 # https://jochen.kirstaetter.name/
 
-FROM ollama/ollama:0.3.3
+FROM ollama/ollama:latest
 
 # Metadata
 LABEL maintainer="Shuyib" \
@@ -11,7 +11,7 @@ LABEL maintainer="Shuyib" \
     version="0.1"
 
 # Add user
-RUN adduser --system --group ollama
+RUN useradd --system --create-home --shell /bin/bash ollama
 
 # Set workdir
 WORKDIR /app

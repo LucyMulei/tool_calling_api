@@ -18,8 +18,8 @@ services:
       - "11434:11434"
     # Mount a volume for model persistence
     volumes:
-      - ollama_models:/models
-
+      - ollama_models:/models                   
+      - ./logs:/app/logs 
   # Gradio app service
   app:
     # Build the Gradio app image from the Dockerfile.app
@@ -28,19 +28,20 @@ services:
       dockerfile: Dockerfile.app
     container_name: gradio-app
     # Environment variables for the Gradio app
-    environment:
-      - AT_USERNAME=${AT_USERNAME}
-      - AT_API_KEY=${AT_API_KEY}
-      - LANGTRACE_API_KEY=${LANGTRACE_API_KEY}
-      - GROQ_API_KEY=${GROQ_API_KEY}
-      - OLLAMA_HOST=http://ollama:11434
+    env_file:
+      - .env
     # Expose port 7860 for the Gradio web interface
     ports:
       - "7860:7860"
     # Ensure the Ollama service is started before the Gradio app
     depends_on:
       - ollama
-
-# Define a volume for model persistence
+    working_dir : /app
+    environment:
+      - PYTHONPATH=/app
+    volumes:                    
+      - ./logs:/app/logs
+      
 volumes:
   ollama_models:
+  
