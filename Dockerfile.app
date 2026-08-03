@@ -20,6 +20,12 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     && pip --no-cache-dir install --retries 10 --timeout 100 -r requirements.txt
 
 
+ENV OLLAMA_HOST=http://ollama:11434
+ENV AT_API_KEY=""
+ENV AT_USERNAME=sandbox
+ENV LANGTRACE_API_KEY=""
+ENV GROQ_API_KEY=""
+
 # Export the port
 EXPOSE 7860
 
