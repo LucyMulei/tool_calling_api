@@ -69,8 +69,10 @@ fi
 wait $PID
 EOF
 
-RUN chmod +x /usr/local/bin/ollama-entrypoint.sh && chown ollama:ollama /usr/local/bin/ollama-entrypoint.sh
-
+RUN sed -i 's/\r$//' /usr/local/bin/ollama-entrypoint.sh && \
+    chmod +x /usr/local/bin/ollama-entrypoint.sh && \
+    chown ollama:ollama /usr/local/bin/ollama-entrypoint.sh
+    
 # Revert to running as the ollama user for security
 USER ollama
 

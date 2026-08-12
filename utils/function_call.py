@@ -71,11 +71,11 @@ else:
 
 from autogen.agentchat.conversable_agent import ConversableAgent
 from pydantic import BaseModel, field_validator, ValidationError
-<<<<<<< HEAD
 from typing import Union
 from typing import Optional
 import re
 from .communication_apis import send_mobile_data_wrapper, send_mobile_data_original
+
 def write_jsonl_log(file_path: str, data: dict):
     os.makedirs(os.path.dirname(file_path), exist_ok=True)
     with open(file_path, "a", encoding="utf-8") as f:
@@ -88,12 +88,6 @@ def mask_phone_number(phone_number: str) -> str:
     """
     return "x" * (len(phone_number) - 4) + phone_number[-4:]
 
-=======
-
-from .communication_apis import send_mobile_data_wrapper
->>>>>>> e817bea (Update function_call.py)
-
-# from codecarbon import EmissionsTracker  # Import the EmissionsTracker
 from duckduckgo_search import DDGS
 from .inspect_safety import create_safety_evaluator
 
@@ -951,12 +945,6 @@ def make_voice_call_with_text(
 
 import time
 import json
-from utils.logging_utils import (
-    logger,
-    mask_phone_number,
-    write_jsonl_log,
-)
-from models.voice_models import MakeVoiceCallAndPlayAudioRequest
 
 def make_voice_call_and_play_audio(
     from_number: str, to_number: str, audio_url: str, **kwargs
@@ -1061,11 +1049,6 @@ import os
 import time
 import json
 import requests
-from utils.logging_utils import (
-    logger,
-    mask_api_key,
-    write_jsonl_log,
-)
 
 def get_application_balance(sandbox: bool = False, **kwargs) -> str:
     """Fetch the general application balance from Africa's Talking using the Application Data endpoint."""
@@ -1138,12 +1121,6 @@ def get_application_balance(sandbox: bool = False, **kwargs) -> str:
 import time
 import json
 import os
-from utils.logging_utils import (
-    logger,
-    mask_phone_number,
-    write_jsonl_log,
-)
-from models.messaging_models import SendWhatsAppMessageRequest
 
 def send_whatsapp_message(
     wa_number: str,
@@ -1286,44 +1263,24 @@ def search_news(query: str, max_results: int = 5, **kwargs) -> str:
     --------
     search_news("Python programming")
     """
-<<<<<<< HEAD
     start_time = time.time()
     try:
         logging.info("Searching for news based on the query: %s", query)
         ddgs = DDGS()
-=======
-    logging.info("Searching for news based on the query: %s", query)
-    ddgs = DDGS()
-    # Remove max_results from kwargs if present to avoid duplicate argument
-    kwargs.pop("max_results", None)
-    results = ddgs.news(
-        keywords=query,
-        region="wt-wt",
-        safesearch="off",
-        timelimit="d",
-        max_results=max_results,
-        **kwargs,
-    )
-    logger.debug("The raw search results are: %s", results)
 
-    if not results:
-        return "No news found for your query."
+        kwargs.pop("max_results", None)
 
-    formatted_results = []
-    for article in results:
-        title = article.get("title", "No Title")
-        source = article.get("source", "No Source")
-        body = article.get("body", "No Summary")
-        url = article.get("url", "No URL")
-
-        formatted_article = (
-            f"Title: {title}\n" f"Source: {source}\n" f"Summary: {body}\n" f"URL: {url}"
+        results = ddgs.news(
+            keywords=query,
+            region="wt-wt",
+            safesearch="off",
+            timelimit="d",
+            max_results=max_results,
+            **kwargs,
         )
-        formatted_results.append(formatted_article)
 
-    return "\n\n---\n\n".join(formatted_results)
->>>>>>> e817bea (Update function_call.py)
-
+        latency = round((time.time() - start_time) * 1000, 2)
+        logger.debug("The search results are: %s", results)
         kwargs.pop("max_results", None)
 
         results = ddgs.news(
@@ -1430,7 +1387,6 @@ def translate_text(text: str, target_language: str) -> str:
             }
         ]
 
-<<<<<<< HEAD
         zoe = ConversableAgent(
             "Zoe",
             system_message="""You are a translation expert.
@@ -1439,13 +1395,6 @@ def translate_text(text: str, target_language: str) -> str:
             llm_config={"config_list": config},
             human_input_mode="NEVER",
         )
-=======
-    message = f"Zoe, translate '{text}' to {normalized_language}"
-    result = joe.initiate_chat(zoe, message=message, max_turns=2)
-    # Extract the last message from the chat history, which is the translation
-    return result.summary
->>>>>>> e817bea (Update function_call.py)
-
         joe = ConversableAgent(
             "joe",
             system_message="""You are a bilingual translation validator.
@@ -2050,3 +1999,8 @@ __all__ = [
     "GetApplicationBalanceRequest",
     "SendWhatsAppMessageRequest",
 ]
+
+
+
+
+

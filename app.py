@@ -849,7 +849,6 @@ iface = gr.ChatInterface(
         ["Search news for 'latest technology trends'"],
         ["Translate the text 'Hi' to the target language 'French'"],
     ],
-    type="messages",
 )
 
 # ------------------------------------------------------------------------------------
@@ -873,3 +872,4 @@ if __name__ == "__main__":
     # Flush logs to ensure all logs are written out
     for handler in logger.handlers:
         handler.flush()
+
